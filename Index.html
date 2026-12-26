@@ -1,0 +1,1931 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bharti Atta Chakki</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Noto+Sans+Devanagari:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+      background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 1.5rem;
+      box-shadow: 0 8px 24px -8px rgba(180, 83, 9, 0.14), 0 2px 6px -2px rgba(0, 0, 0, 0.05);
+      border: 2px solid #fed7aa;
+    }
+    .btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .mic-pulse { animation: micPulse 1.1s infinite; }
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65); }
+      70% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+    .step-badge {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 0.95rem;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen pb-24">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[220] hidden px-5 py-3 rounded-2xl shadow-2xl font-extrabold text-white text-sm flex items-center gap-2 whitespace-nowrap">
+    <span id="toastText">Saved</span>
+  </div>
+
+  <!-- Photo Zoom Lightbox -->
+  <div id="photoModal" class="fixed inset-0 z-[210] hidden bg-black/90 flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <div class="max-w-sm w-full">
+      <img id="photoModalImg" src="" alt="Preview" class="w-full rounded-3xl border-4 border-white shadow-2xl" />
+      <p class="text-center text-white font-bold mt-3 text-sm">Tap anywhere to close</p>
+    </div>
+  </div>
+
+  <!-- Reusable Live Camera Capture Modal (Staff & Payment Proof) -->
+  <div id="liveCamModal" class="fixed inset-0 z-[200] hidden bg-black/90 flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-sm p-4 border-2 border-slate-700 space-y-3">
+      <div class="flex items-center justify-between text-white">
+        <h3 id="liveCamTitle" class="text-base font-black">📷 Live Camera</h3>
+        <button type="button" onclick="closeStaffCamera()" class="w-9 h-9 rounded-full bg-white/15 text-white font-black">✕</button>
+      </div>
+      <video id="staffVideo" autoplay playsinline muted class="w-full h-64 object-cover rounded-2xl bg-black"></video>
+      <div id="staffCamError" class="hidden text-xs font-bold text-red-300 text-center"></div>
+      <button type="button" onclick="captureStaffPhoto()"
+        class="btn w-full py-3.5 rounded-2xl bg-emerald-600 text-white font-black text-base shadow-lg border-b-4 border-emerald-900">
+        📸 Capture Photo
+      </button>
+    </div>
+  </div>
+
+  <!-- Staff Login Modal (PIN Code + Fingerprint) -->
+  <div id="pinModal" class="fixed inset-0 z-[190] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs p-5 shadow-2xl border-4 border-amber-300 space-y-4 text-center">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-900">🔒 Staff Login</h3>
+        <button type="button" onclick="closePinModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-black">✕</button>
+      </div>
+      <p class="text-xs font-bold text-slate-600">Enter 5-6 digit PIN Code (Default: 482915)</p>
+      <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••••"
+        onkeydown="if(event.key==='Enter') verifyStaffPin()"
+        class="w-full text-center tracking-[0.45em] text-2xl font-black py-3 rounded-2xl border-2 border-amber-400 bg-amber-50 focus:bg-white outline-none" />
+      <div id="pinError" class="hidden text-xs font-extrabold text-red-600">Wrong PIN Code! Try again.</div>
+      <button type="button" onclick="verifyStaffPin()"
+        class="btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 text-white font-black text-lg shadow-lg border-b-4 border-amber-800">
+        Unlock
+      </button>
+      <button type="button" id="fpUnlockBtn" onclick="unlockWithFingerprint()"
+        class="hidden btn w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-sm shadow-md border-b-4 border-slate-950 flex items-center justify-center gap-2">
+        <span>👆</span><span>Fingerprint Unlock</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1. CUSTOMER MODE (DEFAULT / ?mode=customer)               -->
+  <!-- ========================================================= -->
+  <div id="customerApp" class="max-w-[500px] mx-auto px-3 pt-3 space-y-3.5">
+    <header class="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white rounded-3xl p-4 shadow-xl border-b-4 border-amber-800 flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-xl font-black tracking-tight flex items-center gap-1.5">
+          <span>🌾</span><span>Bharti Atta Chakki</span>
+        </h1>
+        <p class="text-[11px] font-bold text-amber-100 mt-0.5">भारती आटा चक्की • Live Camera Only</p>
+      </div>
+      <button type="button" onclick="openPinModal()" title="Staff Login"
+        class="btn px-3 py-2 rounded-2xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-xs font-black flex items-center gap-1 shrink-0">
+        <span>🔒</span><span>Staff</span>
+      </button>
+    </header>
+
+    <!-- Token Confirmation Screen -->
+    <div id="custSuccessBox" class="hidden card p-6 text-center space-y-4 border-emerald-300 bg-emerald-50 fade-in">
+      <div class="text-6xl">🎟️</div>
+      <div class="inline-block px-6 py-2 rounded-2xl bg-emerald-600 text-white font-black text-4xl shadow-lg border-b-4 border-emerald-800">
+        #<span id="custTokenDisplay">1</span>
+      </div>
+      <h2 class="text-2xl font-black text-emerald-900">Token Confirmed!</h2>
+      <p class="text-sm font-bold text-emerald-800 leading-relaxed">धन्यवाद! आपका अनाज सुरक्षित लाइन में लग गया है 😄</p>
+      <p class="text-xs font-bold text-emerald-700">Please remember your Token Number.</p>
+      <button type="button" onclick="resetCustomerForm()"
+        class="btn w-full py-3.5 rounded-2xl bg-emerald-600 text-white font-black text-lg shadow-md border-b-4 border-emerald-800">
+        + New Entry
+      </button>
+    </div>
+
+    <!-- Customer Form -->
+    <div id="custFormWrap" class="space-y-3.5">
+      <!-- GPS Geofence Status Card -->
+      <div id="custGpsCard" class="card p-3 border-emerald-300 bg-emerald-50 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="custGpsIcon" class="text-2xl shrink-0">📍</span>
+            <div class="min-w-0">
+              <div id="custGpsTitle" class="text-xs font-black text-emerald-900">Checking GPS location...</div>
+              <div id="custGpsDesc" class="text-[11px] font-bold text-emerald-700">Please allow location access</div>
+            </div>
+          </div>
+          <button type="button" onclick="checkCustomerGps()"
+            class="btn px-2.5 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-900 text-xs font-black shrink-0">
+            Check Location Again
+          </button>
+        </div>
+        <!-- Funny GPS Out-of-Range Joke Card -->
+        <div id="custGpsJokeWrap" class="hidden pt-2 border-t border-red-200 flex items-start justify-between gap-2">
+          <p id="custGpsJokeText" class="text-xs font-black text-red-900 leading-snug"></p>
+          <button type="button" onclick="showRandomGpsJoke()"
+            class="btn shrink-0 px-2.5 py-1 rounded-xl bg-white border border-red-300 text-red-800 text-[10px] font-black whitespace-nowrap">
+            😂 Next Joke
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 1: LIVE CAMERA ONLY (No Gallery / No File Input) -->
+      <div class="card p-3.5 border-indigo-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="step-badge bg-indigo-600 text-white">1</span>
+            <h2 class="text-base font-black text-slate-900">Live Grain Photo</h2>
+          </div>
+          <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200">NO GALLERY</span>
+        </div>
+
+        <div id="custCamStartWrap" class="text-center space-y-2">
+          <button type="button" onclick="startCustomerCamera()"
+            class="btn w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white font-black text-base shadow-lg border-b-4 border-indigo-900 flex items-center justify-center gap-2">
+            <span class="text-xl">📷</span><span>Open Live Camera</span>
+          </button>
+          <p class="text-[11px] font-bold text-slate-500">Live photo with date & time stamp only.</p>
+        </div>
+
+        <div id="custVideoWrap" class="hidden space-y-2">
+          <video id="custVideo" autoplay playsinline muted class="w-full h-56 object-cover rounded-2xl border-2 border-indigo-400 bg-black"></video>
+          <button type="button" onclick="captureCustomerPhoto()"
+            class="btn w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-base shadow-md border-b-4 border-emerald-800">
+            📸 Capture Live Photo
+          </button>
+        </div>
+
+        <div id="custPhotoPreviewWrap" class="hidden space-y-2">
+          <img id="custPhotoPreviewImg" src="" alt="Live Photo" class="w-full h-52 object-cover rounded-2xl border-2 border-emerald-400 cursor-pointer" onclick="viewPhoto(this.src)" />
+          <button type="button" onclick="retakeCustomerPhoto()"
+            class="btn w-full py-2.5 rounded-xl bg-indigo-100 text-indigo-900 border border-indigo-300 font-black text-sm">
+            🔄 Retake Photo
+          </button>
+        </div>
+        <div id="custCamError" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold text-center"></div>
+      </div>
+
+      <!-- Step 2: Name + Fast Live Voice Mic -->
+      <div class="card p-3.5 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <span class="step-badge bg-amber-600 text-white">2</span>
+          <h2 class="text-base font-black text-slate-900">Your Name</h2>
+        </div>
+        <div class="flex items-stretch gap-2">
+          <input type="text" id="custName" oninput="validateCustomerSubmit()" placeholder="Type or speak your name..."
+            class="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-600 outline-none text-lg font-bold" />
+          <button type="button" id="custMicBtn" onclick="startVoiceInput('custName', 'custVoiceStatus', 'custMicBtn', true)"
+            class="btn shrink-0 px-4 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 text-white font-black shadow-lg border-b-4 border-red-800 flex flex-col items-center justify-center leading-tight">
+            <span class="text-xl">🎤</span>
+            <span class="text-[11px]">Mic</span>
+          </button>
+        </div>
+        <div id="custVoiceStatus" class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-extrabold text-xs text-center">Listening... / सुन रहा हूँ...</div>
+      </div>
+
+      <!-- Step 3: Grain & Weight -->
+      <div class="card p-3.5 space-y-3">
+        <div class="flex items-center gap-2">
+          <span class="step-badge bg-emerald-600 text-white">3</span>
+          <h2 class="text-base font-black text-slate-900">Grain & Weight (KG)</h2>
+        </div>
+        <div id="custGrainGrid" class="grid grid-cols-3 gap-2"></div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="text-xs font-extrabold text-slate-600">Weight (KG):</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustCustomerWeight(-1)" class="btn w-10 h-10 rounded-xl bg-slate-100 border border-slate-300 font-black text-xl">−</button>
+            <input type="number" id="custWeightInput" inputmode="decimal" step="0.5" min="0"
+              oninput="setCustomerWeight(this.value)"
+              class="w-20 h-10 text-center rounded-xl border-2 border-emerald-400 bg-emerald-50 font-black text-lg outline-none" />
+            <button type="button" onclick="adjustCustomerWeight(1)" class="btn w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-400 font-black text-xl">+</button>
+          </div>
+        </div>
+        <div id="custWeightGrid" class="grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <button type="button" id="custSubmitBtn" disabled onclick="submitCustomerRequest()"
+        class="btn w-full py-4 rounded-2xl bg-slate-300 text-slate-500 font-black text-xl shadow-md border-b-4 border-slate-400 cursor-not-allowed">
+        Submit Entry
+      </button>
+      <p id="custLockHint" class="text-center text-xs font-extrabold text-slate-500">Required: Live Photo + Name + Weight (KG)</p>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 2. STAFF / ADMIN MODE (PIN / FINGERPRINT LOCKED)          -->
+  <!-- ========================================================= -->
+  <div id="staffApp" class="hidden max-w-[500px] mx-auto px-3 pt-3 space-y-3.5">
+
+    <!-- Dynamic UPI QR Modal -->
+    <div id="upiModal" class="fixed inset-0 z-[180] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl border-4 border-blue-300 text-center space-y-3 my-auto">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-black text-blue-900">📲 Scan UPI QR</h3>
+          <button type="button" onclick="closeUpiModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-black">✕</button>
+        </div>
+        <div class="bg-blue-50 rounded-2xl p-2.5 border border-blue-200">
+          <div class="text-xs font-bold text-blue-700">Amount to Pay</div>
+          <div class="text-3xl font-black text-blue-950">₹<span id="upiAmountText">0</span></div>
+        </div>
+        <div class="flex justify-center">
+          <div class="p-2.5 bg-white rounded-2xl border-2 border-slate-300 shadow-inner">
+            <img id="upiQrImage" src="" alt="UPI QR" class="w-44 h-44 object-contain" />
+          </div>
+        </div>
+        <p id="upiIdDisplay" class="text-xs font-bold text-slate-500 break-all"></p>
+
+        <!-- Optional Live Payment Proof Photo inside QR Modal -->
+        <div class="bg-slate-50 rounded-2xl p-2.5 border-2 border-dashed border-blue-300 space-y-2">
+          <div class="text-[11px] font-extrabold text-slate-700">Payment Proof Photo (Optional)</div>
+          <button type="button" id="upiPhotoEmptyBtn" onclick="openStaffCamera('upi')"
+            class="btn w-full py-2.5 rounded-xl bg-blue-100 text-blue-900 border border-blue-300 font-black text-xs flex items-center justify-center gap-2">
+            <span>📷</span><span>Take Payment Proof Photo</span>
+          </button>
+          <div id="upiPhotoPreviewWrap" class="hidden flex items-center justify-between gap-2 bg-white p-1.5 rounded-xl border border-blue-200">
+            <img id="upiPhotoPreviewImg" src="" alt="Proof" class="w-12 h-12 rounded-lg object-cover cursor-pointer" onclick="viewPhoto(this.src)" />
+            <span class="text-xs font-black text-emerald-700 flex-1 text-left">Photo attached ✅</span>
+            <button type="button" onclick="removeUpiPhoto()" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 font-black text-xs">Remove</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" onclick="closeUpiModal()" class="btn py-3 rounded-2xl bg-slate-100 text-slate-800 font-black text-sm">Cancel</button>
+          <button type="button" onclick="confirmUpiPayment()" class="btn py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm shadow-md border-b-4 border-emerald-800">✅ Save UPI</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit / Undo Modal (गलती सुधारें) -->
+    <div id="fixModal" class="fixed inset-0 z-[170] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl border-4 border-amber-300 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-black text-slate-900">✏️ Edit (गलती सुधारें)</h3>
+          <button type="button" onclick="closeFixModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-black">✕</button>
+        </div>
+        <div class="bg-amber-50 p-3 rounded-2xl border border-amber-200 space-y-1.5">
+          <div id="fixCustomerName" class="text-base font-black text-slate-900"></div>
+          <div id="fixBillInfo" class="text-xs font-bold text-slate-600"></div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="text-[10px] font-extrabold text-slate-600">Weight (kg)</label>
+              <input type="number" step="0.5" min="0" id="fixWeightInput"
+                class="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white font-black text-sm outline-none" />
+            </div>
+            <div>
+              <label class="text-[10px] font-extrabold text-slate-600">Amount (₹)</label>
+              <input type="number" step="1" min="0" id="fixAmountInput"
+                class="w-full px-2.5 py-1.5 rounded-xl border border-amber-300 bg-white font-black text-sm outline-none" />
+            </div>
+          </div>
+          <button type="button" onclick="saveFixEdits()"
+            class="btn w-full py-2 rounded-xl bg-amber-600 text-white font-black text-xs">
+            💾 Save Weight / Amount
+          </button>
+        </div>
+        <div class="text-xs font-extrabold text-slate-500">Change Payment Status:</div>
+        <div class="space-y-2">
+          <button type="button" onclick="applyFixStatus('Cash')" class="btn w-full py-3 rounded-2xl bg-emerald-600 text-white font-black text-sm border-b-4 border-emerald-800">💵 Cash (नकद)</button>
+          <button type="button" onclick="applyFixStatus('UPI')" class="btn w-full py-3 rounded-2xl bg-blue-600 text-white font-black text-sm border-b-4 border-blue-800">📲 UPI / QR</button>
+          <button type="button" onclick="applyFixStatus('Pending')" class="btn w-full py-3 rounded-2xl bg-orange-600 text-white font-black text-sm border-b-4 border-orange-800">⏳ Pending (बाकी)</button>
+        </div>
+        <button type="button" onclick="askDeleteEntry()" class="btn w-full py-2.5 rounded-2xl bg-red-50 text-red-700 border border-red-200 font-black text-xs">🗑️ Delete Bill</button>
+      </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteConfirmModal" class="fixed inset-0 z-[165] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl w-full max-w-xs p-5 shadow-2xl border-4 border-red-300 text-center space-y-4">
+        <div class="text-5xl">🗑️</div>
+        <h3 class="text-lg font-black text-slate-900">Delete this bill?</h3>
+        <p class="text-xs font-bold text-slate-600">This action cannot be undone.</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="closeDeleteConfirm()" class="btn py-3 rounded-2xl bg-slate-100 text-slate-800 font-black text-sm">Cancel</button>
+          <button type="button" onclick="confirmDeleteEntry()" class="btn py-3 rounded-2xl bg-red-600 text-white font-black text-sm border-b-4 border-red-800">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Staff Header -->
+    <header class="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white rounded-3xl p-3.5 shadow-xl border-b-4 border-amber-800 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-lg font-black tracking-tight flex items-center gap-1.5 leading-tight">
+            <span>🌾</span><span>Bharti Atta Chakki</span>
+          </h1>
+          <p class="text-[10px] font-bold text-amber-100 leading-tight">भारती आटा चक्की</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="soundToggleBtn" onclick="toggleSoundAlert()" title="Sound Alert"
+            class="btn px-2 py-1 rounded-full bg-white/20 text-white text-xs font-black">
+            🔔
+          </button>
+          <span id="syncStatus" class="bg-white/20 px-2 py-1 rounded-full text-[10px] font-extrabold">Offline</span>
+          <button type="button" onclick="lockToCustomerMode()"
+            class="btn px-2.5 py-1 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-black">
+            🔒 Lock
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 bg-black/15 p-2 rounded-2xl text-center">
+        <div>
+          <div class="text-[10px] font-bold text-amber-100">Today</div>
+          <div id="hdrTotal" class="text-sm font-black text-white">₹0</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold text-emerald-200">Cash</div>
+          <div id="hdrCash" class="text-sm font-black text-emerald-100">₹0</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold text-blue-200">UPI</div>
+          <div id="hdrUpi" class="text-sm font-black text-blue-100">₹0</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-bold text-red-200">Pending</div>
+          <div id="hdrPending" class="text-sm font-black text-red-100">₹0</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Fixed Bottom Navigation (Native App Feel) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-[150] bg-white/95 backdrop-blur-md border-t-2 border-amber-200 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] px-2 py-1.5">
+      <div class="max-w-[500px] mx-auto grid grid-cols-4 gap-1.5">
+        <button type="button" id="btnShowEntry" onclick="switchView('entry')"
+          class="btn py-2 px-1 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 text-white font-black text-xs shadow-md flex flex-col items-center leading-tight">
+          <span class="text-base">➕</span><span>New Bill</span>
+        </button>
+        <button type="button" id="btnShowRequests" onclick="switchView('requests')"
+          class="btn relative py-2 px-1 rounded-2xl bg-transparent text-amber-950 font-black text-xs flex flex-col items-center leading-tight">
+          <span class="text-base">🔔</span><span>Requests</span>
+          <span id="reqBadge" class="hidden absolute top-1 right-2 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full leading-none shadow">0</span>
+        </button>
+        <button type="button" id="btnShowList" onclick="switchView('list')"
+          class="btn py-2 px-1 rounded-2xl bg-transparent text-amber-950 font-black text-xs flex flex-col items-center leading-tight">
+          <span class="text-base">📋</span><span>Records</span>
+        </button>
+        <button type="button" id="btnShowSettings" onclick="switchView('settings')"
+          class="btn py-2 px-1 rounded-2xl bg-transparent text-amber-950 font-black text-xs flex flex-col items-center leading-tight">
+          <span class="text-base">⚙️</span><span>Settings</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- TAB 1: NEW BILL -->
+    <section id="entryView" class="fade-in space-y-3.5">
+      <!-- Step 1: Live Camera Photo -->
+      <div class="card p-3.5 border-indigo-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="step-badge bg-indigo-600 text-white">1</span>
+            <h2 class="text-base font-black text-slate-900">Grain Photo (Optional)</h2>
+          </div>
+          <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Live Cam</span>
+        </div>
+        <button type="button" id="cameraEmptyBox" onclick="openStaffCamera('bill')"
+          class="btn w-full flex items-center justify-center gap-3 py-3.5 px-4 rounded-2xl bg-gradient-to-r from-indigo-50 to-blue-50 border-2 border-dashed border-indigo-400">
+          <span class="w-11 h-11 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xl shadow">📷</span>
+          <div class="text-left">
+            <div class="text-sm font-black text-indigo-900">Take Grain / Bag Photo</div>
+            <div class="text-[11px] font-bold text-indigo-600">Saved inside app (no gallery clutter)</div>
+          </div>
+        </button>
+        <div id="photoPreviewWrap" class="hidden space-y-2">
+          <img id="photoPreviewImg" src="" alt="Preview" class="w-full h-44 object-cover rounded-2xl border-2 border-indigo-300 cursor-pointer" onclick="viewPhoto(this.src)" />
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="openStaffCamera('bill')" class="btn py-2 rounded-xl bg-indigo-100 text-indigo-900 border border-indigo-300 font-black text-xs">🔄 Retake</button>
+            <button type="button" onclick="removePhoto()" class="btn py-2 rounded-xl bg-red-100 text-red-700 border border-red-300 font-black text-xs">🗑️ Remove</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Customer Name + Voice Mic + Recent + Optional Mobile -->
+      <div class="card p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="step-badge bg-amber-600 text-white">2</span>
+            <h2 class="text-base font-black text-slate-900">Customer Name</h2>
+          </div>
+          <button type="button" id="togglePhoneBtn" onclick="togglePhoneField()" class="text-xs font-extrabold text-amber-700">+ Mobile No (Optional)</button>
+        </div>
+
+        <div class="flex items-stretch gap-2">
+          <input type="text" id="customerName" placeholder="Type or speak name..."
+            class="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-600 outline-none text-lg font-bold" />
+          <button type="button" id="micBtn" onclick="startVoiceInput('customerName', 'voiceStatus', 'micBtn', false)"
+            class="btn shrink-0 px-4 rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 text-white font-black shadow-lg border-b-4 border-red-800 flex flex-col items-center justify-center leading-tight">
+            <span class="text-xl">🎤</span>
+            <span class="text-[11px]">Mic</span>
+          </button>
+        </div>
+
+        <div id="voiceStatus" class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-extrabold text-xs text-center">Listening... / सुन रहा हूँ...</div>
+
+        <div id="phoneFieldWrap" class="hidden">
+          <input type="tel" id="customerPhone" inputmode="numeric" maxlength="10" placeholder="10-digit WhatsApp number (optional)"
+            class="w-full px-4 py-2.5 rounded-2xl border-2 border-slate-300 bg-slate-50 focus:bg-white focus:border-amber-600 outline-none text-base font-bold" />
+        </div>
+
+        <div id="recentCustomersWrap" class="hidden space-y-1">
+          <div class="text-[11px] font-extrabold text-slate-500">Recent Customers (1-Tap):</div>
+          <div id="recentCustomersList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Step 3: Multi-item Grain & Weight -->
+      <div class="card p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="step-badge bg-emerald-600 text-white">3</span>
+            <h2 class="text-base font-black text-slate-900">Grain & Weight</h2>
+          </div>
+          <span id="activeItemRateTag" class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">गेहूं • ₹4/kg</span>
+        </div>
+
+        <div id="grainButtonsGrid" class="grid grid-cols-3 gap-2"></div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="text-xs font-extrabold text-slate-600">Weight (KG):</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustActiveWeight(-1)" class="btn w-10 h-10 rounded-xl bg-slate-100 border border-slate-300 font-black text-xl">−</button>
+            <input type="number" id="activeWeightInput" inputmode="decimal" step="0.5" min="0"
+              oninput="setActiveWeightManual(this.value)"
+              class="w-20 h-10 text-center rounded-xl border-2 border-emerald-400 bg-emerald-50 font-black text-lg outline-none" />
+            <button type="button" onclick="adjustActiveWeight(1)" class="btn w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-400 font-black text-xl">+</button>
+          </div>
+        </div>
+
+        <div id="weightButtonsGrid" class="grid grid-cols-3 gap-2"></div>
+
+        <div class="pt-2 border-t border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-600">Items in this Bill:</span>
+            <button type="button" onclick="addAnotherItem()" class="btn px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 font-black text-xs">+ Add More Grain</button>
+          </div>
+          <div id="currentBillItemsWrap" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Step 4: Live Total & 3 Payment Buttons -->
+      <div class="card p-3.5 space-y-3">
+        <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white rounded-2xl p-4 flex items-center justify-between shadow-lg">
+          <div>
+            <div class="text-xs font-bold text-slate-300">Total Weight</div>
+            <div class="text-2xl font-black"><span id="totalWeightDisplay">0</span> kg</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-bold text-amber-300">Total Amount</div>
+            <div class="text-3xl font-black text-amber-400">₹<span id="grandTotalDisplay">0</span></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="handleEntryPayment('Cash')"
+            class="btn py-3.5 px-1 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-lg border-b-4 border-emerald-900 flex flex-col items-center gap-0.5">
+            <span class="text-xl">💵</span><span>Cash (नकद)</span>
+          </button>
+          <button type="button" onclick="handleEntryPayment('UPI')"
+            class="btn py-3.5 px-1 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-lg border-b-4 border-blue-900 flex flex-col items-center gap-0.5">
+            <span class="text-xl">📲</span><span>UPI / QR</span>
+          </button>
+          <button type="button" onclick="handleEntryPayment('Pending')"
+            class="btn py-3.5 px-1 rounded-2xl bg-gradient-to-r from-orange-600 to-red-600 text-white font-black text-xs shadow-lg border-b-4 border-red-900 flex flex-col items-center gap-0.5">
+            <span class="text-xl">⏳</span><span>Pending (बाकी)</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REQUESTS -->
+    <section id="requestsView" class="hidden fade-in space-y-3.5">
+      <div class="card p-3.5 bg-blue-50/80 border-blue-200 flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-black text-blue-950">🔔 Live Requests</h2>
+          <p class="text-xs font-bold text-blue-700 mt-0.5">Incoming Customer Mode entries with Token #.</p>
+        </div>
+        <button type="button" onclick="playOrderAlert()" class="btn px-2.5 py-1.5 rounded-xl bg-white border border-blue-300 text-blue-900 text-xs font-black shrink-0">
+          🔊 Test Ding
+        </button>
+      </div>
+      <div id="requestsContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 3: RECORDS (हिसाब देखें) -->
+    <section id="listView" class="hidden fade-in space-y-3.5">
+      <div class="grid grid-cols-3 gap-2">
+        <div class="card p-2.5 text-center bg-emerald-50 border-emerald-200">
+          <div class="text-[10px] font-extrabold text-emerald-700">Today Cash</div>
+          <div id="sumCash" class="text-lg font-black text-emerald-900">₹0</div>
+        </div>
+        <div class="card p-2.5 text-center bg-blue-50 border-blue-200">
+          <div class="text-[10px] font-extrabold text-blue-700">Today UPI</div>
+          <div id="sumUpi" class="text-lg font-black text-blue-900">₹0</div>
+        </div>
+        <div class="card p-2.5 text-center bg-red-50 border-red-200">
+          <div class="text-[10px] font-extrabold text-red-700">Pending (बाकी)</div>
+          <div id="sumPending" class="text-lg font-black text-red-900">₹0</div>
+        </div>
+      </div>
+
+      <div class="card p-3 space-y-2.5">
+        <input type="text" id="searchInput" placeholder="🔍 Search name, phone or Token #..."
+          class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:bg-white focus:border-amber-600 outline-none text-base font-bold" />
+        <div class="grid grid-cols-5 gap-1">
+          <button type="button" id="filterAll" onclick="setFilter('All')" class="btn py-2 rounded-xl bg-amber-600 text-white font-black text-[11px]">All</button>
+          <button type="button" id="filterCash" onclick="setFilter('Cash')" class="btn py-2 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-black text-[11px]">Cash</button>
+          <button type="button" id="filterUPI" onclick="setFilter('UPI')" class="btn py-2 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-black text-[11px]">UPI</button>
+          <button type="button" id="filterPending" onclick="setFilter('Pending')" class="btn py-2 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-black text-[11px]">Pending</button>
+          <button type="button" id="filterReady" onclick="setFilter('Ready')" class="btn py-2 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-black text-[11px]">Ready</button>
+        </div>
+      </div>
+      <div id="entriesContainer" class="space-y-3"></div>
+    </section>
+
+    <!-- TAB 4: SETTINGS -->
+    <section id="settingsView" class="hidden fade-in space-y-3.5">
+      <!-- Sound Alert -->
+      <div class="card p-4 flex items-center justify-between border-blue-200">
+        <div>
+          <h2 class="text-base font-black text-slate-900">🔔 Sound & Voice Alert</h2>
+          <p class="text-[11px] font-bold text-slate-500">Ding chime + "Naya order aaya hai"</p>
+        </div>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" id="soundAlertToggle" onchange="toggleSoundAlert()" class="w-5 h-5 accent-blue-600" />
+          <span class="text-xs font-black text-slate-700">ON</span>
+        </label>
+      </div>
+
+      <!-- Security Card -->
+      <div class="card p-4 space-y-3 border-slate-300">
+        <h2 class="text-lg font-black text-slate-900">🔐 Security (Fingerprint & PIN)</h2>
+        <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-black text-slate-900">👆 Fingerprint Unlock</div>
+              <div id="fpStatusText" class="text-[11px] font-bold text-slate-500">Not added on this device</div>
+            </div>
+            <span id="fpBadge" class="text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">OFF</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="addFingerprint()" class="btn py-2.5 rounded-xl bg-slate-900 text-white font-black text-xs shadow">👆 Add Fingerprint</button>
+            <button type="button" id="fpRemoveBtn" onclick="removeFingerprint()" class="hidden btn py-2.5 rounded-xl bg-red-100 text-red-700 border border-red-200 font-black text-xs">🗑️ Remove</button>
+          </div>
+          <p class="text-[11px] font-bold text-slate-500">WebAuthn works on HTTPS (like GitHub Pages) and is saved per device. PIN Code always works as fallback.</p>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 space-y-2">
+          <div class="text-xs font-black text-slate-700">Change 5-6 digit PIN Code</div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="password" id="newPinInput" inputmode="numeric" maxlength="6" placeholder="New PIN"
+              class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 font-black text-lg text-center tracking-widest outline-none focus:border-amber-600" />
+            <input type="password" id="confirmPinInput" inputmode="numeric" maxlength="6" placeholder="Confirm"
+              class="w-full px-3 py-2.5 rounded-xl border-2 border-slate-300 font-black text-lg text-center tracking-widest outline-none focus:border-amber-600" />
+          </div>
+          <button type="button" onclick="changeStaffPin()" class="btn w-full py-2.5 rounded-xl bg-slate-900 text-white font-black text-sm">🔑 Save PIN Code</button>
+        </div>
+      </div>
+
+      <!-- Shop GPS Lock Card -->
+      <div class="card p-4 space-y-3 border-emerald-200">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-lg font-black text-slate-900">📍 Shop GPS Lock</h2>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" id="gpsLockToggle" onchange="saveSettings()" class="w-5 h-5 accent-emerald-600" />
+            <span class="text-xs font-black text-slate-700">ON</span>
+          </label>
+        </div>
+        <div class="bg-emerald-50 p-3 rounded-2xl border border-emerald-200">
+          <div class="text-[11px] font-extrabold text-emerald-800">Saved Shop Coordinates:</div>
+          <div id="savedGpsDisplay" class="text-xs font-black text-slate-900 mt-0.5">Not set yet</div>
+        </div>
+        <div>
+          <label class="text-xs font-extrabold text-slate-700">Radius (meters, default 100m)</label>
+          <input type="number" id="settingGpsRadius" min="10" max="5000" step="10" value="100"
+            class="w-full mt-1 px-3 py-2 rounded-xl border-2 border-emerald-300 bg-white font-black text-base outline-none" />
+        </div>
+        <button type="button" onclick="saveCurrentShopLocation()"
+          class="btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-sm shadow border-b-4 border-emerald-900">
+          📍 Set Current Shop Location (GPS)
+        </button>
+      </div>
+
+      <!-- Rates & UPI ID -->
+      <div class="card p-4 space-y-3">
+        <h2 class="text-lg font-black text-slate-900">⚙️ Rates (₹/KG) & UPI ID</h2>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">Papa's UPI ID (for QR Code)</label>
+          <input type="text" id="settingUpiId" placeholder="e.g. 9876543210@ybl"
+            class="w-full px-3.5 py-2.5 rounded-xl border-2 border-blue-300 bg-blue-50 font-bold text-base outline-none focus:border-blue-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5" id="settingsRatesGrid"></div>
+        <button type="button" onclick="saveSettings()"
+          class="btn w-full py-3.5 rounded-2xl bg-emerald-600 text-white font-black text-base shadow-lg border-b-4 border-emerald-800">
+          💾 Save Settings
+        </button>
+      </div>
+
+      <button type="button" onclick="lockToCustomerMode()"
+        class="btn w-full py-3.5 rounded-2xl bg-slate-900 text-white font-black text-base shadow-lg">
+        🔒 Switch to Customer Mode / Lock App
+      </button>
+    </section>
+  </div>
+
+  <!-- Firebase v10.12.2 + Full App Logic -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, onValue, update, remove, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCe5EaQv6qQCUVwaivvzasFbm8guSzTxYs",
+      authDomain: "bharti-atta-chakki.firebaseapp.com",
+      databaseURL: "https://bharti-atta-chakki-default-rtdb.firebaseio.com",
+      projectId: "bharti-atta-chakki",
+      storageBucket: "bharti-atta-chakki.firebasestorage.app",
+      messagingSenderId: "788989043524",
+      appId: "1:788989043524:web:931438e1557a8b88f22d11",
+      measurementId: "G-4V67JNWBKZ"
+    };
+
+    const GRAINS = [
+      { name: "गेहूं", label: "Wheat", icon: "🌾", color: "bg-amber-100 border-amber-400 text-amber-950" },
+      { name: "चावल", label: "Rice", icon: "🍚", color: "bg-slate-100 border-slate-300 text-slate-900" },
+      { name: "चना", label: "Gram", icon: "🟡", color: "bg-yellow-100 border-yellow-400 text-yellow-950" },
+      { name: "मसाला", label: "Spice", icon: "🌶️", color: "bg-red-100 border-red-300 text-red-950" },
+      { name: "मक्का", label: "Corn", icon: "🌽", color: "bg-orange-100 border-orange-300 text-orange-950" },
+      { name: "अन्य", label: "Other", icon: "📦", color: "bg-purple-100 border-purple-300 text-purple-950" }
+    ];
+    const QUICK_WEIGHTS = [2, 5, 10, 15, 20, 25, 30, 40, 50];
+
+    const GPS_JOKES = [
+      "अरे भाई! घर ही जाके सुत्तू बाबू, आटा पिसवाना है तो चक्की के पास आओ! 😅",
+      "इतना दूर से हवा में गेहूं नहीं पिसाएगा जी! थोड़ा नज़दीक आइए! 😂",
+      "घर बैठे ऑनलाइन ऑर्डर? ई पिज़्ज़ा ना ह, आटा चक्की ह! 100m के अंदर आइए! 😜",
+      "बोरी घर से उड़ के नहीं आएगी भाई, पहले चक्की तक आइए! 🛵",
+      "नेटवर्क तो ठीक है, पर चक्की से दूरी ज़्यादा है! चलिए थोड़ा पास आइए! 🚶"
+    ];
+
+    const DEFAULT_SETTINGS = {
+      upiId: "bhartiattachakki@upi",
+      rates: { "गेहूं": 4, "चावल": 5, "चना": 6, "मसाला": 20, "मक्का": 4, "अन्य": 5 },
+      shopLat: null,
+      shopLng: null,
+      gpsRadius: 100,
+      gpsLockEnabled: true,
+      soundAlertEnabled: true
+    };
+
+    const STORAGE_KEY = "bharti_atta_chakki_bills_v3";
+    const SETTINGS_KEY = "bharti_atta_chakki_settings_v3";
+    const REQUESTS_KEY = "bharti_atta_chakki_requests_v3";
+    const TOKEN_KEY = "bharti_atta_chakki_token_v3";
+    const PIN_KEY = "bharti_atta_chakki_pin";
+    const UNLOCKED_KEY = "bharti_atta_chakki_unlocked";
+    const WEBAUTHN_CRED_KEY = "bharti_atta_chakki_webauthn_cred_id";
+
+    let settings = { ...DEFAULT_SETTINGS, rates: { ...DEFAULT_SETTINGS.rates } };
+    let entries = [];
+    let requests = [];
+    let currentItems = [{ name: "गेहूं", weight: 10, rate: 4 }];
+    let activeIdx = 0;
+    let currentPhotoDataUrl = null;
+    let currentUpiPhotoDataUrl = null;
+    let activeRequestId = null;
+    let activeTokenNo = null;
+
+    let custStream = null;
+    let staffStream = null;
+    let staffCamTarget = "bill";
+    let custPhotoDataUrl = null;
+    let custGrain = "गेहूं";
+    let custWeight = 10;
+    let custGpsAllowed = true;
+    let custDistanceMeters = null;
+    let lastJokeIdx = -1;
+
+    let currentFilter = "All";
+    let db = null;
+    let upiContext = null;
+    let fixTargetId = null;
+    let knownRequestIds = new Set();
+    let requestsLoadedOnce = false;
+
+    const syncStatusEl = document.getElementById("syncStatus");
+    const searchInputEl = document.getElementById("searchInput");
+
+    // --- Helpers ---
+    function showToast(text, bgClass = "bg-slate-900") {
+      const toast = document.getElementById("toast");
+      document.getElementById("toastText").textContent = text;
+      toast.className = `fixed top-4 left-1/2 -translate-x-1/2 z-[220] px-5 py-3 rounded-2xl shadow-2xl font-extrabold text-white text-sm flex items-center gap-2 whitespace-nowrap ${bgClass}`;
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2300);
+    }
+
+    window.viewPhoto = function(url) {
+      document.getElementById("photoModalImg").src = url;
+      document.getElementById("photoModal").classList.remove("hidden");
+    };
+
+    function formatTime(ts) {
+      return new Date(ts || Date.now()).toLocaleString("en-IN", {
+        day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
+      });
+    }
+
+    function getStatusLabel(s) {
+      if (s === "Cash" || s === "Paid") return "Cash (नकद)";
+      if (s === "UPI") return "UPI / QR";
+      return "Pending (बाकी)";
+    }
+
+    function getNextDailyToken() {
+      const today = new Date().toISOString().slice(0, 10);
+      let data = { date: today, count: 0 };
+      try {
+        const saved = JSON.parse(localStorage.getItem(TOKEN_KEY) || "null");
+        if (saved && saved.date === today) data = saved;
+      } catch (e) {}
+      data.count += 1;
+      try { localStorage.setItem(TOKEN_KEY, JSON.stringify(data)); } catch (e) {}
+      return data.count;
+    }
+
+    // --- Sound & Voice Alert (Web Audio API Chime + Speech) ---
+    window.playOrderAlert = function() {
+      if (!settings.soundAlertEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ctx.currentTime;
+        const notes = [880, 1174.66]; // pleasant ding-dong
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.16);
+          gain.gain.setValueAtTime(0.001, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.16 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.45);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.5);
+        });
+      } catch (e) {}
+      try {
+        if ("speechSynthesis" in window) {
+          const u = new SpeechSynthesisUtterance("Naya order aaya hai");
+          u.lang = "hi-IN";
+          u.rate = 1.05;
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    };
+
+    window.toggleSoundAlert = async function() {
+      settings.soundAlertEnabled = !settings.soundAlertEnabled;
+      updateSoundUI();
+      saveLocalSettings();
+      if (db) { try { await set(ref(db, "settings"), settings); } catch (e) {} }
+      showToast(settings.soundAlertEnabled ? "Sound Alert ON 🔔" : "Sound Alert Muted 🔕", "bg-slate-800");
+    };
+
+    function updateSoundUI() {
+      const btn = document.getElementById("soundToggleBtn");
+      if (btn) btn.textContent = settings.soundAlertEnabled ? "🔔" : "🔕";
+      const chk = document.getElementById("soundAlertToggle");
+      if (chk) chk.checked = Boolean(settings.soundAlertEnabled);
+    }
+
+    // --- Security: PIN + WebAuthn Fingerprint ---
+    function b64FromBuf(buf) {
+      const bytes = new Uint8Array(buf);
+      let s = "";
+      for (let i = 0; i < bytes.byteLength; i++) s += String.fromCharCode(bytes[i]);
+      return btoa(s);
+    }
+    function bufFromB64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    function getSavedPin() { return localStorage.getItem(PIN_KEY) || "482915"; }
+
+    function updateFingerprintUI() {
+      const hasCred = Boolean(localStorage.getItem(WEBAUTHN_CRED_KEY));
+      const modalBtn = document.getElementById("fpUnlockBtn");
+      if (modalBtn) modalBtn.classList.toggle("hidden", !hasCred);
+
+      const status = document.getElementById("fpStatusText");
+      const badge = document.getElementById("fpBadge");
+      const rmBtn = document.getElementById("fpRemoveBtn");
+      if (!status || !badge || !rmBtn) return;
+      if (hasCred) {
+        status.textContent = "Added on this device (all saved fingers work)";
+        badge.textContent = "ON";
+        badge.className = "text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300";
+        rmBtn.classList.remove("hidden");
+      } else {
+        status.textContent = "Not added on this device";
+        badge.textContent = "OFF";
+        badge.className = "text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-200 text-slate-700";
+        rmBtn.classList.add("hidden");
+      }
+    }
+
+    window.addFingerprint = async function() {
+      if (!window.PublicKeyCredential || !navigator.credentials || !navigator.credentials.create) {
+        showToast("Fingerprint not supported here. Use PIN.", "bg-red-600");
+        return;
+      }
+      try {
+        const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
+        const userId = new Uint8Array(16); crypto.getRandomValues(userId);
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: "Bharti Atta Chakki" },
+            user: { id: userId, name: "staff@bhartiattachakki", displayName: "Bharti Atta Chakki Staff" },
+            pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
+            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+            timeout: 60000
+          }
+        });
+        if (cred && cred.rawId) {
+          localStorage.setItem(WEBAUTHN_CRED_KEY, b64FromBuf(cred.rawId));
+          updateFingerprintUI();
+          showToast("Fingerprint Added ✅", "bg-emerald-700");
+        }
+      } catch (e) {
+        showToast("Works on HTTPS only. PIN fallback ready.", "bg-amber-700");
+      }
+    };
+
+    window.removeFingerprint = function() {
+      localStorage.removeItem(WEBAUTHN_CRED_KEY);
+      updateFingerprintUI();
+      showToast("Fingerprint Removed", "bg-slate-800");
+    };
+
+    window.unlockWithFingerprint = async function() {
+      const credId = localStorage.getItem(WEBAUTHN_CRED_KEY);
+      if (!credId || !navigator.credentials || !navigator.credentials.get) {
+        showToast("Enter PIN Code to unlock", "bg-amber-700");
+        return;
+      }
+      try {
+        const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
+        const res = await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [{ id: bufFromB64(credId), type: "public-key" }],
+            userVerification: "required",
+            timeout: 60000
+          }
+        });
+        if (res) {
+          localStorage.setItem(UNLOCKED_KEY, "true");
+          closePinModal();
+          showStaffMode();
+          showToast("Unlocked 🔓", "bg-emerald-700");
+        }
+      } catch (e) {
+        const err = document.getElementById("pinError");
+        err.textContent = "Fingerprint cancelled. Enter PIN Code.";
+        err.classList.remove("hidden");
+      }
+    };
+
+    window.openPinModal = function() {
+      document.getElementById("pinInput").value = "";
+      const err = document.getElementById("pinError");
+      err.textContent = "Wrong PIN Code! Try again.";
+      err.classList.add("hidden");
+      updateFingerprintUI();
+      document.getElementById("pinModal").classList.remove("hidden");
+    };
+    window.closePinModal = function() { document.getElementById("pinModal").classList.add("hidden"); };
+
+    window.verifyStaffPin = function() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === getSavedPin()) {
+        localStorage.setItem(UNLOCKED_KEY, "true");
+        closePinModal();
+        showStaffMode();
+        showToast("Staff Mode Unlocked 🔓", "bg-emerald-700");
+      } else {
+        document.getElementById("pinError").classList.remove("hidden");
+        document.getElementById("pinInput").value = "";
+      }
+    };
+
+    window.changeStaffPin = function() {
+      const p1 = document.getElementById("newPinInput").value.trim();
+      const p2 = document.getElementById("confirmPinInput").value.trim();
+      if (!/^\d{5,6}$/.test(p1)) return showToast("Enter 5 or 6 digits", "bg-red-600");
+      if (p1 !== p2) return showToast("PIN does not match", "bg-red-600");
+      localStorage.setItem(PIN_KEY, p1);
+      document.getElementById("newPinInput").value = "";
+      document.getElementById("confirmPinInput").value = "";
+      showToast("PIN Code Updated ✅", "bg-emerald-700");
+    };
+
+    // --- Modes ---
+    function applyInitialMode() {
+      const params = new URLSearchParams(window.location.search);
+      const forceCustomer = params.get("mode") === "customer";
+      const isUnlocked = localStorage.getItem(UNLOCKED_KEY) === "true";
+      if (forceCustomer || !isUnlocked) showCustomerMode();
+      else showStaffMode();
+    }
+
+    function showCustomerMode() {
+      stopCustomerCamera();
+      document.getElementById("staffApp").classList.add("hidden");
+      document.getElementById("customerApp").classList.remove("hidden");
+      renderCustomerGrains();
+      renderCustomerWeights();
+      checkCustomerGps();
+      validateCustomerSubmit();
+    }
+
+    function showStaffMode() {
+      stopCustomerCamera();
+      document.getElementById("customerApp").classList.add("hidden");
+      document.getElementById("staffApp").classList.remove("hidden");
+      updateSoundUI();
+      renderAll();
+    }
+
+    window.lockToCustomerMode = function() {
+      localStorage.removeItem(UNLOCKED_KEY);
+      showCustomerMode();
+      showToast("Locked to Customer Mode 🔒", "bg-slate-800");
+    };
+
+    // --- GPS Geofence ---
+    function distanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const toRad = d => d * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    window.checkCustomerGps = function() {
+      const card = document.getElementById("custGpsCard");
+      const icon = document.getElementById("custGpsIcon");
+      const title = document.getElementById("custGpsTitle");
+      const desc = document.getElementById("custGpsDesc");
+      const jokeWrap = document.getElementById("custGpsJokeWrap");
+
+      const maxRadius = Number(settings.gpsRadius) || 100;
+      if (!settings.gpsLockEnabled || settings.shopLat === null || settings.shopLng === null || settings.shopLat === undefined) {
+        custGpsAllowed = true;
+        custDistanceMeters = null;
+        card.className = "card p-3 border-emerald-300 bg-emerald-50 space-y-2";
+        jokeWrap.classList.add("hidden");
+        icon.textContent = "✅";
+        title.textContent = "Ready to Submit";
+        desc.textContent = settings.shopLat === null ? "Shop GPS not set yet (open for all)" : "GPS Lock is turned OFF";
+        validateCustomerSubmit();
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        custGpsAllowed = false;
+        card.className = "card p-3 border-red-300 bg-red-50 space-y-2";
+        jokeWrap.classList.add("hidden");
+        icon.textContent = "⚠️";
+        title.textContent = "GPS not supported";
+        desc.textContent = `Allowed only within ${maxRadius}m of shop`;
+        validateCustomerSubmit();
+        return;
+      }
+
+      jokeWrap.classList.add("hidden");
+      icon.textContent = "⏳";
+      title.textContent = "Checking your distance...";
+      desc.textContent = "Please allow location access";
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const dist = distanceMeters(pos.coords.latitude, pos.coords.longitude, Number(settings.shopLat), Number(settings.shopLng));
+          custDistanceMeters = dist;
+          if (dist <= maxRadius) {
+            custGpsAllowed = true;
+            card.className = "card p-3 border-emerald-300 bg-emerald-50 space-y-2";
+            jokeWrap.classList.add("hidden");
+            icon.textContent = "✅";
+            title.textContent = "Shop Range Verified (Near Chakki)";
+            desc.textContent = `${dist}m away (Allowed within ${maxRadius}m)`;
+          } else {
+            custGpsAllowed = false;
+            card.className = "card p-3 border-red-300 bg-red-50 space-y-2";
+            icon.textContent = "🚫";
+            title.textContent = `You are ${dist} meters away`;
+            desc.textContent = `Allowed only within ${maxRadius}m of Bharti Atta Chakki.`;
+            showRandomGpsJoke();
+            jokeWrap.classList.remove("hidden");
+          }
+          validateCustomerSubmit();
+        },
+        () => {
+          custGpsAllowed = false;
+          card.className = "card p-3 border-amber-300 bg-amber-50 space-y-2";
+          jokeWrap.classList.add("hidden");
+          icon.textContent = "📍";
+          title.textContent = "Location is OFF";
+          desc.textContent = "Turn on GPS and tap Retry";
+          validateCustomerSubmit();
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    };
+
+    window.showRandomGpsJoke = function() {
+      let idx = Math.floor(Math.random() * GPS_JOKES.length);
+      if (GPS_JOKES.length > 1 && idx === lastJokeIdx) idx = (idx + 1) % GPS_JOKES.length;
+      lastJokeIdx = idx;
+      const el = document.getElementById("custGpsJokeText");
+      if (el) el.textContent = GPS_JOKES[idx];
+    };
+
+    window.saveCurrentShopLocation = function() {
+      if (!navigator.geolocation) return showToast("GPS not supported", "bg-red-600");
+      showToast("Getting current GPS...", "bg-slate-800");
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          settings.shopLat = pos.coords.latitude;
+          settings.shopLng = pos.coords.longitude;
+          settings.gpsRadius = Math.max(10, parseInt(document.getElementById("settingGpsRadius").value, 10) || 100);
+          settings.gpsLockEnabled = document.getElementById("gpsLockToggle").checked;
+          saveLocalSettings();
+          if (db) { try { await set(ref(db, "settings"), settings); } catch (e) {} }
+          renderSettingsForm();
+          showToast("Shop GPS Saved ✅", "bg-emerald-700");
+        },
+        () => showToast("Allow GPS permission and try again", "bg-red-600"),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    };
+
+    // --- Fast Live Voice-to-Text Mic ---
+    window.startVoiceInput = function(inputId, statusId, btnId, isCustomer) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const statusEl = document.getElementById(statusId);
+      const micBtn = document.getElementById(btnId);
+      const inputEl = document.getElementById(inputId);
+
+      if (!SR) {
+        statusEl.textContent = "Mic not supported here, please type.";
+        statusEl.classList.remove("hidden");
+        showToast("Mic not supported in this browser", "bg-red-600");
+        setTimeout(() => statusEl.classList.add("hidden"), 2500);
+        return;
+      }
+
+      const formatSpokenName = (raw) => {
+        const cleaned = (raw || "").replace(/\s+/g, " ").trim();
+        if (!cleaned) return "";
+        return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+      };
+
+      try {
+        const rec = new SR();
+        rec.lang = "hi-IN";
+        rec.interimResults = true;
+        rec.continuous = false;
+        rec.maxAlternatives = 1;
+
+        statusEl.textContent = "Listening... / सुन रहा हूँ...";
+        statusEl.classList.remove("hidden");
+        micBtn.classList.add("mic-pulse");
+
+        rec.onresult = (ev) => {
+          let transcript = "";
+          for (let i = 0; i < ev.results.length; i++) transcript += ev.results[i][0].transcript;
+          const formatted = formatSpokenName(transcript);
+          if (formatted) {
+            inputEl.value = formatted;
+            if (isCustomer) validateCustomerSubmit();
+            if (ev.results[ev.results.length - 1].isFinal) showToast("Name: " + formatted, "bg-emerald-700");
+          }
+        };
+        rec.onerror = () => {
+          micBtn.classList.remove("mic-pulse");
+          statusEl.textContent = "Mic permission denied. Please type.";
+          showToast("Allow Mic permission or type name", "bg-red-600");
+          setTimeout(() => statusEl.classList.add("hidden"), 2200);
+        };
+        rec.onend = () => {
+          micBtn.classList.remove("mic-pulse");
+          setTimeout(() => statusEl.classList.add("hidden"), 600);
+        };
+        rec.start();
+      } catch (e) {
+        micBtn.classList.remove("mic-pulse");
+      }
+    };
+
+    // --- Customer Live Camera ONLY ---
+    window.startCustomerCamera = async function() {
+      const errEl = document.getElementById("custCamError");
+      errEl.classList.add("hidden");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errEl.textContent = "Live camera not supported in this browser. Open in Chrome over HTTPS.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      try {
+        custStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        const video = document.getElementById("custVideo");
+        video.srcObject = custStream;
+        document.getElementById("custCamStartWrap").classList.add("hidden");
+        document.getElementById("custVideoWrap").classList.remove("hidden");
+      } catch (e) {
+        errEl.textContent = "Please allow Camera permission to take a live photo.";
+        errEl.classList.remove("hidden");
+      }
+    };
+
+    function stopCustomerCamera() {
+      if (custStream) {
+        custStream.getTracks().forEach(t => t.stop());
+        custStream = null;
+      }
+    }
+
+    window.captureCustomerPhoto = function() {
+      const video = document.getElementById("custVideo");
+      if (!video || !video.videoWidth) return;
+      const canvas = document.createElement("canvas");
+      const maxW = 540;
+      const scale = Math.min(1, maxW / video.videoWidth);
+      canvas.width = video.videoWidth * scale;
+      canvas.height = video.videoHeight * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const stamp = new Date().toLocaleString("en-IN", {
+        day: "2-digit", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      ctx.fillStyle = "rgba(0,0,0,0.68)";
+      ctx.fillRect(0, canvas.height - 32, canvas.width, 32);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("LIVE • " + stamp, 10, canvas.height - 10);
+
+      custPhotoDataUrl = canvas.toDataURL("image/jpeg", 0.62);
+      stopCustomerCamera();
+      document.getElementById("custPhotoPreviewImg").src = custPhotoDataUrl;
+      document.getElementById("custVideoWrap").classList.add("hidden");
+      document.getElementById("custPhotoPreviewWrap").classList.remove("hidden");
+      validateCustomerSubmit();
+    };
+
+    window.retakeCustomerPhoto = function() {
+      custPhotoDataUrl = null;
+      document.getElementById("custPhotoPreviewWrap").classList.add("hidden");
+      validateCustomerSubmit();
+      startCustomerCamera();
+    };
+
+    // --- Staff Reusable Live Camera Modal (Bill & Payment Proof) ---
+    window.openStaffCamera = async function(target) {
+      staffCamTarget = target || "bill";
+      document.getElementById("liveCamTitle").textContent = staffCamTarget === "upi" ? "📷 Payment Proof Photo" : "📷 Grain / Bag Photo";
+      const errEl = document.getElementById("staffCamError");
+      errEl.classList.add("hidden");
+      document.getElementById("liveCamModal").classList.remove("hidden");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        errEl.textContent = "Camera not supported here. Open over HTTPS.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      try {
+        staffStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        document.getElementById("staffVideo").srcObject = staffStream;
+      } catch (e) {
+        errEl.textContent = "Please allow Camera permission.";
+        errEl.classList.remove("hidden");
+      }
+    };
+
+    window.closeStaffCamera = function() {
+      if (staffStream) {
+        staffStream.getTracks().forEach(t => t.stop());
+        staffStream = null;
+      }
+      document.getElementById("liveCamModal").classList.add("hidden");
+    };
+
+    window.captureStaffPhoto = function() {
+      const video = document.getElementById("staffVideo");
+      if (!video || !video.videoWidth) return;
+      const canvas = document.createElement("canvas");
+      const maxW = 540;
+      const scale = Math.min(1, maxW / video.videoWidth);
+      canvas.width = video.videoWidth * scale;
+      canvas.height = video.videoHeight * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // Burn live date/time stamp onto Staff & Payment Proof photos
+      const stamp = new Date().toLocaleString("en-IN", {
+        day: "2-digit", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      ctx.fillStyle = "rgba(0,0,0,0.68)";
+      ctx.fillRect(0, canvas.height - 32, canvas.width, 32);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px sans-serif";
+      const label = staffCamTarget === "upi" ? "UPI PROOF • " : "LIVE • ";
+      ctx.fillText(label + stamp, 10, canvas.height - 10);
+
+      const url = canvas.toDataURL("image/jpeg", 0.62);
+      if (staffCamTarget === "upi") {
+        currentUpiPhotoDataUrl = url;
+        document.getElementById("upiPhotoPreviewImg").src = url;
+        document.getElementById("upiPhotoEmptyBtn").classList.add("hidden");
+        document.getElementById("upiPhotoPreviewWrap").classList.remove("hidden");
+      } else {
+        currentPhotoDataUrl = url;
+        document.getElementById("photoPreviewImg").src = url;
+        document.getElementById("cameraEmptyBox").classList.add("hidden");
+        document.getElementById("photoPreviewWrap").classList.remove("hidden");
+      }
+      closeStaffCamera();
+    };
+
+    // --- Customer Form ---
+    function renderCustomerGrains() {
+      document.getElementById("custGrainGrid").innerHTML = GRAINS.map(g => {
+        const sel = custGrain === g.name;
+        const cls = sel ? "bg-amber-600 text-white border-amber-800 ring-4 ring-amber-200" : g.color;
+        return `<button type="button" onclick="selectCustomerGrain('${g.name}')" class="btn py-2 rounded-2xl border-2 font-black text-xs flex flex-col items-center ${cls}">
+          <span class="text-xl leading-none mb-0.5">${g.icon}</span>
+          <span>${g.name}</span>
+          <span class="text-[10px] opacity-80">${g.label}</span>
+        </button>`;
+      }).join("");
+    }
+    window.selectCustomerGrain = function(name) { custGrain = name; renderCustomerGrains(); };
+
+    function renderCustomerWeights() {
+      document.getElementById("custWeightInput").value = custWeight || "";
+      document.getElementById("custWeightGrid").innerHTML = QUICK_WEIGHTS.map(w => {
+        const sel = Number(custWeight) === w;
+        const cls = sel ? "bg-emerald-600 text-white border-emerald-800 ring-4 ring-emerald-200" : "bg-emerald-50 border-emerald-200 text-emerald-950";
+        return `<button type="button" onclick="setCustomerWeight(${w})" class="btn py-2.5 rounded-2xl border-2 font-black text-base ${cls}">${w} kg</button>`;
+      }).join("");
+    }
+    window.setCustomerWeight = function(val) {
+      custWeight = Math.max(0, parseFloat(val) || 0);
+      renderCustomerWeights();
+      validateCustomerSubmit();
+    };
+    window.adjustCustomerWeight = function(delta) {
+      custWeight = Math.max(0, Math.round((custWeight + delta) * 10) / 10);
+      renderCustomerWeights();
+      validateCustomerSubmit();
+    };
+
+    window.validateCustomerSubmit = function() {
+      const name = document.getElementById("custName").value.trim();
+      const ready = Boolean(custPhotoDataUrl && name && custWeight > 0 && custGpsAllowed);
+      const btn = document.getElementById("custSubmitBtn");
+      const hint = document.getElementById("custLockHint");
+      btn.disabled = !ready;
+      if (ready) {
+        btn.className = "btn w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 text-white font-black text-xl shadow-lg border-b-4 border-emerald-900 cursor-pointer";
+        hint.textContent = "All set! Tap Submit below ✅";
+        hint.className = "text-center text-xs font-extrabold text-emerald-700";
+      } else if (!custGpsAllowed) {
+        btn.className = "btn w-full py-4 rounded-2xl bg-red-200 text-red-700 font-black text-sm border-b-4 border-red-300 cursor-not-allowed";
+        hint.textContent = custDistanceMeters !== null
+          ? `You are ${custDistanceMeters} meters away. Allowed only within ${settings.gpsRadius || 100}m.`
+          : "Turn on GPS location to submit.";
+        hint.className = "text-center text-xs font-extrabold text-red-700";
+      } else {
+        btn.className = "btn w-full py-4 rounded-2xl bg-slate-300 text-slate-500 font-black text-xl border-b-4 border-slate-400 cursor-not-allowed";
+        hint.textContent = "Required: Live Photo + Name + Weight (KG)";
+        hint.className = "text-center text-xs font-extrabold text-slate-500";
+      }
+    };
+
+    window.submitCustomerRequest = async function() {
+      const name = document.getElementById("custName").value.trim();
+      if (!custPhotoDataUrl || !name || custWeight <= 0 || !custGpsAllowed) return;
+      const tokenNo = getNextDailyToken();
+      const reqData = {
+        tokenNo,
+        customerName: name,
+        grain: custGrain,
+        weight: custWeight,
+        photo: custPhotoDataUrl,
+        distanceMeters: custDistanceMeters,
+        timestamp: Date.now(),
+        status: "pending"
+      };
+      const localId = "req_" + Date.now();
+      requests.unshift({ id: localId, ...reqData });
+      knownRequestIds.add(localId);
+      saveLocalRequests();
+      renderRequests();
+      if (db) {
+        try { await push(ref(db, "customer_requests"), reqData); } catch (e) {}
+      }
+      document.getElementById("custTokenDisplay").textContent = tokenNo;
+      document.getElementById("custFormWrap").classList.add("hidden");
+      document.getElementById("custSuccessBox").classList.remove("hidden");
+      showToast(`Token #${tokenNo} Confirmed!`, "bg-emerald-700");
+    };
+
+    window.resetCustomerForm = function() {
+      custPhotoDataUrl = null;
+      custWeight = 10;
+      document.getElementById("custName").value = "";
+      document.getElementById("custPhotoPreviewWrap").classList.add("hidden");
+      document.getElementById("custVideoWrap").classList.add("hidden");
+      document.getElementById("custCamStartWrap").classList.remove("hidden");
+      document.getElementById("custSuccessBox").classList.add("hidden");
+      document.getElementById("custFormWrap").classList.remove("hidden");
+      renderCustomerWeights();
+      validateCustomerSubmit();
+    };
+
+    // --- LocalStorage ---
+    function loadLocal() {
+      try {
+        const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+        if (s) settings = { ...DEFAULT_SETTINGS, ...s, rates: { ...DEFAULT_SETTINGS.rates, ...(s.rates || {}) } };
+        entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        requests = JSON.parse(localStorage.getItem(REQUESTS_KEY) || "[]");
+        requests.forEach(r => knownRequestIds.add(r.id));
+      } catch (e) {
+        entries = [];
+        requests = [];
+      }
+      currentItems[0].rate = Number(settings.rates["गेहूं"]) || 4;
+    }
+    function saveLocalEntries() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch (e) {} }
+    function saveLocalSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
+    function saveLocalRequests() { try { localStorage.setItem(REQUESTS_KEY, JSON.stringify(requests)); } catch (e) {} }
+
+    // --- Firebase ---
+    function initFirebase() {
+      try {
+        const app = initializeApp(firebaseConfig);
+        db = getDatabase(app);
+
+        onValue(ref(db, "bills"), (snap) => {
+          syncStatusEl.textContent = "Online ✅";
+          const data = snap.val();
+          if (data) {
+            entries = Object.keys(data).map(id => ({ id, ...data[id] })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            saveLocalEntries();
+            renderAll();
+          }
+        }, () => { syncStatusEl.textContent = "Offline"; });
+
+        onValue(ref(db, "customer_requests"), (snap) => {
+          const data = snap.val();
+          const incoming = data
+            ? Object.keys(data).map(id => ({ id, ...data[id] })).filter(r => r.status !== "done").sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+            : [];
+
+          let hasBrandNew = false;
+          incoming.forEach(r => {
+            if (!knownRequestIds.has(r.id)) {
+              knownRequestIds.add(r.id);
+              if (requestsLoadedOnce) hasBrandNew = true;
+            }
+          });
+          requestsLoadedOnce = true;
+          requests = incoming;
+          saveLocalRequests();
+          renderRequests();
+          if (hasBrandNew && !document.getElementById("staffApp").classList.contains("hidden")) {
+            playOrderAlert();
+            showToast("🔔 Naya Order Aaya Hai!", "bg-blue-700");
+          }
+        });
+
+        onValue(ref(db, "settings"), (snap) => {
+          const data = snap.val();
+          if (data) {
+            settings = { ...DEFAULT_SETTINGS, ...data, rates: { ...DEFAULT_SETTINGS.rates, ...(data.rates || {}) } };
+            saveLocalSettings();
+            updateSoundUI();
+            renderSettingsForm();
+          }
+        });
+      } catch (e) {
+        syncStatusEl.textContent = "Offline";
+      }
+    }
+
+    // --- Staff Tabs ---
+    window.switchView = function(view) {
+      closeStaffCamera();
+      const views = { entry: "entryView", requests: "requestsView", list: "listView", settings: "settingsView" };
+      const btns = { entry: "btnShowEntry", requests: "btnShowRequests", list: "btnShowList", settings: "btnShowSettings" };
+      Object.keys(views).forEach(k => {
+        document.getElementById(views[k]).classList.toggle("hidden", k !== view);
+        document.getElementById(btns[k]).className = k === view
+          ? "btn relative py-2 px-1 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-600 text-white font-black text-xs shadow-md flex flex-col items-center leading-tight"
+          : "btn relative py-2 px-1 rounded-2xl bg-transparent text-amber-950 font-black text-xs flex flex-col items-center leading-tight";
+      });
+      if (view === "settings") renderSettingsForm();
+      if (view === "list") renderListAndSummary();
+      if (view === "requests") renderRequests();
+    };
+
+    // --- Staff New Bill ---
+    window.removePhoto = function() {
+      currentPhotoDataUrl = null;
+      document.getElementById("photoPreviewWrap").classList.add("hidden");
+      document.getElementById("cameraEmptyBox").classList.remove("hidden");
+    };
+    window.removeUpiPhoto = function() {
+      currentUpiPhotoDataUrl = null;
+      document.getElementById("upiPhotoPreviewWrap").classList.add("hidden");
+      document.getElementById("upiPhotoEmptyBtn").classList.remove("hidden");
+    };
+
+    window.togglePhoneField = function() {
+      const w = document.getElementById("phoneFieldWrap");
+      w.classList.toggle("hidden");
+      document.getElementById("togglePhoneBtn").textContent = w.classList.contains("hidden") ? "+ Mobile No (Optional)" : "− Hide Mobile No";
+    };
+
+    window.pickRecentCustomer = function(name, phone) {
+      document.getElementById("customerName").value = name;
+      if (phone) document.getElementById("customerPhone").value = phone;
+      showToast(name + " selected", "bg-amber-700");
+    };
+
+    function renderRecentCustomers() {
+      const seen = new Set(), recents = [];
+      for (const e of entries) {
+        const n = (e.customerName || "").trim();
+        if (n && !seen.has(n)) { seen.add(n); recents.push({ name: n, phone: e.phone || "" }); if (recents.length >= 6) break; }
+      }
+      const wrap = document.getElementById("recentCustomersWrap");
+      if (recents.length === 0) return wrap.classList.add("hidden");
+      wrap.classList.remove("hidden");
+      document.getElementById("recentCustomersList").innerHTML = recents.map(r =>
+        `<button type="button" onclick="pickRecentCustomer('${r.name.replace(/'/g, "\\'")}', '${r.phone}')" class="btn px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-950 font-bold text-xs">${r.name}</button>`
+      ).join("");
+    }
+
+    window.selectGrain = function(name) {
+      currentItems[activeIdx].name = name;
+      currentItems[activeIdx].rate = Number(settings.rates[name]) || 4;
+      renderBuilder();
+    };
+    window.selectWeight = function(w) { currentItems[activeIdx].weight = w; renderBuilder(); };
+    window.adjustActiveWeight = function(d) {
+      currentItems[activeIdx].weight = Math.max(0, Math.round(((Number(currentItems[activeIdx].weight) || 0) + d) * 10) / 10);
+      renderBuilder();
+    };
+    window.setActiveWeightManual = function(val) {
+      currentItems[activeIdx].weight = Math.max(0, parseFloat(val) || 0);
+      renderTotalsAndItems();
+    };
+    window.addAnotherItem = function() {
+      currentItems.push({ name: "चावल", weight: 0, rate: Number(settings.rates["चावल"]) || 5 });
+      activeIdx = currentItems.length - 1;
+      renderBuilder();
+    };
+    window.setActiveItem = function(i) { activeIdx = i; renderBuilder(); };
+    window.removeItemAt = function(i) {
+      if (currentItems.length === 1) currentItems[0].weight = 0;
+      else { currentItems.splice(i, 1); if (activeIdx >= currentItems.length) activeIdx = currentItems.length - 1; }
+      renderBuilder();
+    };
+
+    function getGrandTotal() { return Math.round(currentItems.reduce((s, i) => s + ((Number(i.weight) || 0) * (Number(i.rate) || 0)), 0)); }
+    function getTotalWeight() { return Math.round(currentItems.reduce((s, i) => s + (Number(i.weight) || 0), 0) * 10) / 10; }
+
+    function renderBuilder() {
+      const active = currentItems[activeIdx] || currentItems[0];
+      document.getElementById("activeItemRateTag").textContent = `${active.name} • ₹${active.rate}/kg`;
+      document.getElementById("activeWeightInput").value = active.weight || "";
+      document.getElementById("grainButtonsGrid").innerHTML = GRAINS.map(g => {
+        const sel = active.name === g.name;
+        const cls = sel ? "bg-amber-600 text-white border-amber-800 ring-4 ring-amber-200" : g.color;
+        return `<button type="button" onclick="selectGrain('${g.name}')" class="btn py-2 rounded-2xl border-2 font-black text-xs flex flex-col items-center ${cls}">
+          <span class="text-xl leading-none mb-0.5">${g.icon}</span><span>${g.name}</span><span class="text-[10px] opacity-80">${g.label}</span>
+        </button>`;
+      }).join("");
+      document.getElementById("weightButtonsGrid").innerHTML = QUICK_WEIGHTS.map(w => {
+        const sel = Number(active.weight) === w;
+        const cls = sel ? "bg-emerald-600 text-white border-emerald-800 ring-4 ring-emerald-200" : "bg-emerald-50 border-emerald-200 text-emerald-950";
+        return `<button type="button" onclick="selectWeight(${w})" class="btn py-2.5 rounded-2xl border-2 font-black text-base ${cls}">${w} kg</button>`;
+      }).join("");
+      renderTotalsAndItems();
+    }
+
+    function renderTotalsAndItems() {
+      document.getElementById("totalWeightDisplay").textContent = getTotalWeight();
+      document.getElementById("grandTotalDisplay").textContent = getGrandTotal();
+      document.getElementById("currentBillItemsWrap").innerHTML = currentItems.map((item, idx) => {
+        const isAct = idx === activeIdx;
+        const amt = Math.round((Number(item.weight) || 0) * (Number(item.rate) || 0));
+        return `<div onclick="setActiveItem(${idx})" class="cursor-pointer flex items-center justify-between px-3 py-2 rounded-2xl border-2 ${isAct ? 'bg-amber-50 border-amber-500' : 'bg-slate-50 border-slate-200'}">
+          <div class="font-black text-sm text-slate-900">${item.name} — <span class="text-emerald-700">${item.weight || 0} kg</span> <span class="text-[11px] font-bold text-slate-500">(₹${item.rate}/kg)</span></div>
+          <div class="flex items-center gap-2"><span class="font-black text-base">₹${amt}</span>${currentItems.length > 1 ? `<button type="button" onclick="event.stopPropagation(); removeItemAt(${idx})" class="w-7 h-7 rounded-full bg-red-100 text-red-700 font-black text-xs">✕</button>` : ''}</div>
+        </div>`;
+      }).join("");
+    }
+
+    window.handleEntryPayment = function(status) {
+      const name = document.getElementById("customerName").value.trim();
+      if (!name) return showToast("Enter customer name first", "bg-red-600");
+      const total = getGrandTotal();
+      if (total <= 0) return showToast("Select weight (KG)", "bg-red-600");
+      if (status === "UPI") openUpiModal(total, { mode: "new" });
+      else finalizeSaveEntry(status, "");
+    };
+
+    async function finalizeSaveEntry(status, paymentPhoto) {
+      const validItems = currentItems.filter(i => (Number(i.weight) || 0) > 0);
+      const tokenNo = activeTokenNo || getNextDailyToken();
+      const record = {
+        tokenNo,
+        customerName: document.getElementById("customerName").value.trim(),
+        phone: document.getElementById("customerPhone").value.trim(),
+        items: validItems,
+        totalWeight: getTotalWeight(),
+        total: getGrandTotal(),
+        status,
+        ready: false,
+        photo: currentPhotoDataUrl || "",
+        paymentPhoto: paymentPhoto || "",
+        timestamp: Date.now()
+      };
+      entries.unshift({ id: "local_" + Date.now(), ...record });
+      saveLocalEntries();
+      if (activeRequestId) {
+        const rid = activeRequestId; activeRequestId = null;
+        requests = requests.filter(r => r.id !== rid);
+        saveLocalRequests();
+        if (db && !rid.startsWith("req_")) { try { await remove(ref(db, `customer_requests/${rid}`)); } catch (e) {} }
+      }
+      activeTokenNo = null;
+      renderAll();
+      if (db) { try { await push(ref(db, "bills"), record); syncStatusEl.textContent = "Online ✅"; } catch (e) {} }
+      showToast(`Token #${tokenNo} Saved (${getStatusLabel(status)}) ✅`, status === "Cash" ? "bg-emerald-700" : status === "UPI" ? "bg-blue-700" : "bg-red-600");
+      document.getElementById("customerName").value = "";
+      document.getElementById("customerPhone").value = "";
+      currentItems = [{ name: "गेहूं", weight: 10, rate: Number(settings.rates["गेहूं"]) || 4 }];
+      activeIdx = 0;
+      removePhoto();
+      removeUpiPhoto();
+      renderBuilder();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // --- Requests ---
+    function renderRequests() {
+      const badge = document.getElementById("reqBadge");
+      badge.textContent = requests.length;
+      badge.classList.toggle("hidden", requests.length === 0);
+
+      const container = document.getElementById("requestsContainer");
+      if (requests.length === 0) {
+        container.innerHTML = `<div class="card p-8 text-center"><div class="text-5xl mb-2">✨</div><div class="text-base font-extrabold text-slate-600">No pending requests</div></div>`;
+        return;
+      }
+      container.innerHTML = requests.map(r => `
+        <article class="card p-3.5 border-blue-200 space-y-2.5">
+          <div class="flex items-start gap-3">
+            ${r.photo ? `<img src="${r.photo}" alt="Live" onclick="viewPhoto('${r.photo}')" class="w-20 h-20 rounded-2xl object-cover border-2 border-indigo-300 cursor-pointer shrink-0" />` : `<div class="w-20 h-20 rounded-2xl bg-slate-100 flex items-center justify-center text-3xl shrink-0">📷</div>`}
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-lg font-black text-slate-900 truncate">${r.customerName}</h3>
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black shrink-0">#${r.tokenNo || "—"}</span>
+              </div>
+              <div class="text-base font-black text-emerald-700">${r.grain || "गेहूं"} • ${r.weight} kg</div>
+              <div class="text-xs font-bold text-slate-500 mt-0.5">${formatTime(r.timestamp)}${r.distanceMeters !== null && r.distanceMeters !== undefined ? ` • 📍 ${r.distanceMeters}m` : ""}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="convertRequestToBill('${r.id}')" class="btn col-span-2 py-2.5 rounded-xl bg-emerald-600 text-white font-black text-sm border-b-4 border-emerald-800">✅ Accept & Bill</button>
+            <button type="button" onclick="deleteRequest('${r.id}')" class="btn py-2.5 rounded-xl bg-red-100 text-red-700 border border-red-200 font-black text-xs">🗑️ Delete</button>
+          </div>
+        </article>`).join("");
+    }
+
+    window.convertRequestToBill = function(reqId) {
+      const r = requests.find(x => x.id === reqId); if (!r) return;
+      activeRequestId = reqId;
+      activeTokenNo = r.tokenNo || null;
+      document.getElementById("customerName").value = r.customerName || "";
+      const gName = r.grain || "गेहूं";
+      currentItems = [{ name: gName, weight: Number(r.weight) || 10, rate: Number(settings.rates[gName]) || 4 }];
+      activeIdx = 0;
+      if (r.photo) {
+        currentPhotoDataUrl = r.photo;
+        document.getElementById("photoPreviewImg").src = r.photo;
+        document.getElementById("cameraEmptyBox").classList.add("hidden");
+        document.getElementById("photoPreviewWrap").classList.remove("hidden");
+      }
+      renderBuilder();
+      switchView("entry");
+      showToast(`Token #${r.tokenNo || ""} loaded!`, "bg-blue-700");
+    };
+
+    window.deleteRequest = async function(reqId) {
+      requests = requests.filter(r => r.id !== reqId);
+      saveLocalRequests();
+      renderRequests();
+      if (db && !reqId.startsWith("req_")) { try { await remove(ref(db, `customer_requests/${reqId}`)); } catch (e) {} }
+      showToast("Request deleted", "bg-slate-800");
+    };
+
+    // --- UPI Modal ---
+    function openUpiModal(amount, context) {
+      upiContext = context;
+      currentUpiPhotoDataUrl = null;
+      document.getElementById("upiPhotoPreviewWrap").classList.add("hidden");
+      document.getElementById("upiPhotoEmptyBtn").classList.remove("hidden");
+      if (context.mode === "fix" && context.existingPaymentPhoto) {
+        currentUpiPhotoDataUrl = context.existingPaymentPhoto;
+        document.getElementById("upiPhotoPreviewImg").src = currentUpiPhotoDataUrl;
+        document.getElementById("upiPhotoEmptyBtn").classList.add("hidden");
+        document.getElementById("upiPhotoPreviewWrap").classList.remove("hidden");
+      }
+      const upiId = settings.upiId || "bhartiattachakki@upi";
+      const uri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent("Bharti Atta Chakki")}&am=${amount}&cu=INR`;
+      document.getElementById("upiAmountText").textContent = amount;
+      document.getElementById("upiIdDisplay").textContent = "UPI: " + upiId;
+      document.getElementById("upiQrImage").src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(uri)}`;
+      document.getElementById("upiModal").classList.remove("hidden");
+    }
+    window.closeUpiModal = function() { document.getElementById("upiModal").classList.add("hidden"); upiContext = null; };
+    window.confirmUpiPayment = async function() {
+      const ctx = upiContext; const proof = currentUpiPhotoDataUrl || "";
+      document.getElementById("upiModal").classList.add("hidden"); upiContext = null;
+      if (!ctx) return;
+      if (ctx.mode === "new") await finalizeSaveEntry("UPI", proof);
+      else if (ctx.mode === "fix") await updateEntryStatus(ctx.entryId, "UPI", proof);
+    };
+
+    // --- Edit / Ready / Delete ---
+    window.toggleReadyStatus = async function(id) {
+      const item = entries.find(e => e.id === id); if (!item) return;
+      const newReady = !item.ready;
+      item.ready = newReady;
+      saveLocalEntries();
+      renderListAndSummary();
+      if (db && !id.startsWith("local_")) { try { await update(ref(db, `bills/${id}`), { ready: newReady }); } catch (e) {} }
+      showToast(newReady ? "Marked Ready (पिस गया) ✅" : "Marked In Process", newReady ? "bg-emerald-700" : "bg-slate-700");
+    };
+
+    window.sendReadyWhatsApp = function(id) {
+      const item = entries.find(e => e.id === id);
+      if (!item || !item.phone) return;
+      const tok = item.tokenNo ? ` [Token #${item.tokenNo}]` : "";
+      const msg = `भाई साहब, आपका आटा पिसकर तैयार है, गरमा-गरम ले जाइए! 🔥${tok}\n- Bharti Atta Chakki`;
+      window.open(`https://wa.me/91${item.phone.replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`, "_blank");
+    };
+
+    window.openFixModal = function(id) {
+      const item = entries.find(e => e.id === id); if (!item) return;
+      fixTargetId = id;
+      document.getElementById("fixCustomerName").textContent = `${item.tokenNo ? "#" + item.tokenNo + " • " : ""}${item.customerName}`;
+      document.getElementById("fixBillInfo").textContent = `Now: ${getStatusLabel(item.status)}`;
+      const w = item.totalWeight || (item.items ? item.items.reduce((s, i) => s + (Number(i.weight) || 0), 0) : 0);
+      document.getElementById("fixWeightInput").value = w;
+      document.getElementById("fixAmountInput").value = item.total || 0;
+      document.getElementById("fixModal").classList.remove("hidden");
+    };
+    window.closeFixModal = function() { document.getElementById("fixModal").classList.add("hidden"); };
+
+    window.saveFixEdits = async function() {
+      const item = entries.find(e => e.id === fixTargetId); if (!item) return;
+      const newW = parseFloat(document.getElementById("fixWeightInput").value) || 0;
+      const newAmt = parseFloat(document.getElementById("fixAmountInput").value) || 0;
+      item.totalWeight = newW;
+      item.total = newAmt;
+      saveLocalEntries();
+      renderListAndSummary();
+      if (db && !fixTargetId.startsWith("local_")) {
+        try { await update(ref(db, `bills/${fixTargetId}`), { totalWeight: newW, total: newAmt }); } catch (e) {}
+      }
+      showToast("Updated Weight / Amount ✅", "bg-amber-700");
+    };
+
+    window.applyFixStatus = async function(status) {
+      const id = fixTargetId; const item = entries.find(e => e.id === id);
+      closeFixModal(); if (!item) return;
+      if (status === "UPI") openUpiModal(item.total, { mode: "fix", entryId: id, existingPaymentPhoto: item.paymentPhoto || "" });
+      else await updateEntryStatus(id, status, undefined);
+    };
+    async function updateEntryStatus(id, status, paymentPhoto) {
+      const item = entries.find(e => e.id === id); if (!item) return;
+      item.status = status;
+      const payload = { status };
+      if (paymentPhoto !== undefined) { item.paymentPhoto = paymentPhoto; payload.paymentPhoto = paymentPhoto; }
+      saveLocalEntries(); renderAll();
+      if (db && !id.startsWith("local_")) { try { await update(ref(db, `bills/${id}`), payload); } catch (e) {} }
+      showToast(`Updated to ${getStatusLabel(status)} ✅`, "bg-blue-700");
+    }
+    window.askDeleteEntry = function() {
+      document.getElementById("fixModal").classList.add("hidden");
+      document.getElementById("deleteConfirmModal").classList.remove("hidden");
+    };
+    window.closeDeleteConfirm = function() { document.getElementById("deleteConfirmModal").classList.add("hidden"); fixTargetId = null; };
+    window.confirmDeleteEntry = async function() {
+      const id = fixTargetId; closeDeleteConfirm(); if (!id) return;
+      entries = entries.filter(e => e.id !== id);
+      saveLocalEntries(); renderAll();
+      if (db && !id.startsWith("local_")) { try { await remove(ref(db, `bills/${id}`)); } catch (e) {} }
+      showToast("Bill deleted", "bg-slate-800");
+    };
+
+    // --- Settings ---
+    function renderSettingsForm() {
+      document.getElementById("settingUpiId").value = settings.upiId || "";
+      document.getElementById("settingGpsRadius").value = settings.gpsRadius || 100;
+      document.getElementById("gpsLockToggle").checked = settings.gpsLockEnabled !== false;
+      document.getElementById("soundAlertToggle").checked = settings.soundAlertEnabled !== false;
+      document.getElementById("savedGpsDisplay").textContent = (settings.shopLat !== null && settings.shopLng !== null && settings.shopLat !== undefined)
+        ? `${Number(settings.shopLat).toFixed(5)}, ${Number(settings.shopLng).toFixed(5)} (Radius: ${settings.gpsRadius || 100}m)`
+        : "Not set yet";
+      updateFingerprintUI();
+      document.getElementById("settingsRatesGrid").innerHTML = GRAINS.map(g => `
+        <div class="bg-slate-50 p-2.5 rounded-2xl border border-slate-200">
+          <label class="text-xs font-extrabold text-slate-700 block">${g.icon} ${g.name} (${g.label})</label>
+          <input type="number" step="0.5" min="1" id="rateSet-${g.name}" value="${settings.rates[g.name] || DEFAULT_SETTINGS.rates[g.name]}"
+            class="w-full mt-1 px-2.5 py-1.5 rounded-xl border border-slate-300 font-black text-base bg-white outline-none" />
+        </div>`).join("");
+    }
+    window.saveSettings = async function() {
+      settings.upiId = document.getElementById("settingUpiId").value.trim() || DEFAULT_SETTINGS.upiId;
+      settings.gpsRadius = Math.max(10, parseInt(document.getElementById("settingGpsRadius").value, 10) || 100);
+      settings.gpsLockEnabled = document.getElementById("gpsLockToggle").checked;
+      settings.soundAlertEnabled = document.getElementById("soundAlertToggle").checked;
+      GRAINS.forEach(g => {
+        const el = document.getElementById("rateSet-" + g.name);
+        if (el) settings.rates[g.name] = parseFloat(el.value) || DEFAULT_SETTINGS.rates[g.name];
+      });
+      saveLocalSettings();
+      updateSoundUI();
+      if (db) { try { await set(ref(db, "settings"), settings); } catch (e) {} }
+      currentItems.forEach(i => { i.rate = Number(settings.rates[i.name]) || i.rate; });
+      renderBuilder();
+      showToast("Settings Saved ✅", "bg-emerald-700");
+    };
+
+    // --- Records ---
+    window.setFilter = function(f) {
+      currentFilter = f;
+      ["All", "Cash", "UPI", "Pending", "Ready"].forEach(k => {
+        const btn = document.getElementById("filter" + k);
+        const bg = k === "Cash" ? "bg-emerald-600" : k === "UPI" ? "bg-blue-600" : k === "Pending" ? "bg-red-600" : k === "Ready" ? "bg-teal-600" : "bg-amber-600";
+        btn.className = k === f ? `btn py-2 rounded-xl text-white font-black text-[11px] ${bg}` : "btn py-2 rounded-xl bg-slate-100 text-slate-800 border border-slate-300 font-black text-[11px]";
+      });
+      renderListAndSummary();
+    };
+    searchInputEl.addEventListener("input", renderListAndSummary);
+
+    window.shareWhatsApp = function(id) {
+      const item = entries.find(e => e.id === id);
+      if (!item || !item.phone) return;
+      const itemsText = (item.items || []).map(i => `${i.name} ${i.weight}kg`).join(", ");
+      const tok = item.tokenNo ? `Token: #${item.tokenNo}\n` : "";
+      const msg = `Bharti Atta Chakki\n${tok}Name: ${item.customerName}\nItems: ${itemsText}\nTotal: ₹${item.total}\nStatus: ${getStatusLabel(item.status)}\nThank you!`;
+      window.open(`https://wa.me/91${item.phone.replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`, "_blank");
+    };
+
+    function renderListAndSummary() {
+      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+      let cash = 0, upi = 0, pending = 0;
+      entries.forEach(item => {
+        if ((item.timestamp || 0) < todayStart.getTime()) return;
+        const amt = Number(item.total) || 0;
+        if (item.status === "Cash" || item.status === "Paid") cash += amt;
+        if (item.status === "UPI") upi += amt;
+        if (item.status === "Pending") pending += amt;
+      });
+      document.getElementById("hdrCash").textContent = "₹" + Math.round(cash);
+      document.getElementById("hdrUpi").textContent = "₹" + Math.round(upi);
+      document.getElementById("hdrPending").textContent = "₹" + Math.round(pending);
+      document.getElementById("hdrTotal").textContent = "₹" + Math.round(cash + upi);
+      document.getElementById("sumCash").textContent = "₹" + Math.round(cash);
+      document.getElementById("sumUpi").textContent = "₹" + Math.round(upi);
+      document.getElementById("sumPending").textContent = "₹" + Math.round(pending);
+
+      const q = searchInputEl.value.trim().toLowerCase();
+      const filtered = entries.filter(item => {
+        if (currentFilter === "Cash" && item.status !== "Cash" && item.status !== "Paid") return false;
+        if (currentFilter === "UPI" && item.status !== "UPI") return false;
+        if (currentFilter === "Pending" && item.status !== "Pending") return false;
+        if (currentFilter === "Ready" && !item.ready) return false;
+        if (q) {
+          const hitName = (item.customerName || "").toLowerCase().includes(q);
+          const hitPhone = (item.phone || "").includes(q);
+          const hitToken = String(item.tokenNo || "").includes(q.replace("#", ""));
+          if (!hitName && !hitPhone && !hitToken) return false;
+        }
+        return true;
+      });
+      const container = document.getElementById("entriesContainer");
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="card p-8 text-center"><div class="text-5xl mb-2">📭</div><div class="text-base font-extrabold text-slate-600">No records found</div></div>`;
+        return;
+      }
+      container.innerHTML = filtered.map(item => {
+        const isCash = item.status === "Cash" || item.status === "Paid";
+        const isUpi = item.status === "UPI";
+        const badgeCls = isCash ? "bg-emerald-100 text-emerald-800 border-emerald-300" : isUpi ? "bg-blue-100 text-blue-800 border-blue-300" : "bg-red-100 text-red-800 border-red-300";
+        const itemsSummary = (item.items && item.items.length) ? item.items.map(i => `${i.name} (${i.weight}kg)`).join(" • ") : `${item.totalWeight || 0}kg`;
+        return `
+        <article class="card p-3.5 space-y-2.5 ${item.ready ? 'border-teal-400 bg-teal-50/40' : ''}">
+          <div class="flex items-start gap-3">
+            <div class="flex flex-col gap-1.5 shrink-0">
+              ${item.photo ? `<img src="${item.photo}" alt="Grain" onclick="viewPhoto('${item.photo}')" class="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-200 cursor-pointer" />` : `<div class="w-16 h-16 rounded-2xl bg-amber-100 border-2 border-amber-200 flex items-center justify-center text-2xl">🌾</div>`}
+              ${item.paymentPhoto ? `<img src="${item.paymentPhoto}" alt="Pay" onclick="viewPhoto('${item.paymentPhoto}')" class="w-16 h-16 rounded-2xl object-cover border-2 border-blue-400 cursor-pointer" />` : ""}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-base font-black text-slate-900 truncate">
+                  ${item.tokenNo ? `<span class="text-amber-700 mr-1">#${item.tokenNo}</span>` : ""}${item.customerName}
+                </h3>
+                <span class="text-lg font-black text-slate-900 shrink-0">₹${item.total}</span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-black border ${badgeCls}">${getStatusLabel(item.status)}</span>
+                ${item.ready ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-teal-600 text-white">✅ Ready (पिस गया)</span>` : ""}
+                <span class="text-[11px] font-bold text-slate-500">${formatTime(item.timestamp)}</span>
+              </div>
+              <p class="text-xs font-bold text-slate-700 mt-1">${itemsSummary}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="toggleReadyStatus('${item.id}')" class="btn flex-1 py-2 px-2 rounded-xl ${item.ready ? 'bg-teal-600 text-white' : 'bg-teal-100 text-teal-900 border border-teal-300'} font-black text-xs whitespace-nowrap">
+              ${item.ready ? '✅ Ready' : '🔥 Ready (पिस गया)'}
+            </button>
+            <button type="button" onclick="openFixModal('${item.id}')" class="btn flex-1 py-2 px-2 rounded-xl bg-amber-100 text-amber-950 border border-amber-300 font-black text-xs whitespace-nowrap">✏️ Edit</button>
+            ${item.phone && item.ready ? `<button type="button" onclick="sendReadyWhatsApp('${item.id}')" class="btn py-2 px-2.5 rounded-xl bg-emerald-600 text-white font-black text-xs whitespace-nowrap">📲 Notify</button>` : ""}
+            ${item.phone ? `<button type="button" onclick="shareWhatsApp('${item.id}')" class="btn py-2 px-2.5 rounded-xl bg-green-100 text-green-800 border border-green-300 font-black text-xs whitespace-nowrap">💬 Bill</button>` : ""}
+          </div>
+        </article>`;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderRecentCustomers();
+      renderBuilder();
+      renderRequests();
+      renderListAndSummary();
+    }
+
+    window.addEventListener("load", () => {
+      loadLocal();
+      initFirebase();
+      applyInitialMode();
+    });
+  </script>
+</body>
+</html>
+```
